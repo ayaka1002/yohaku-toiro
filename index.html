@@ -81,6 +81,22 @@ h1,h2,h3{word-break:auto-phrase}
 .reading .row{grid-template-columns:minmax(0,1fr) 14px}
 .foot .wrap{padding-block:72px 48px;color:var(--muted);font-size:12px;letter-spacing:.1em}
 
+/* q&a, chapters */
+.group{font-size:13px;font-weight:500;color:var(--muted);letter-spacing:.08em;padding:40px 0 10px;border-bottom:1px solid var(--line)}
+.qa{border-bottom:1px solid var(--line)}
+.qa summary{list-style:none;cursor:pointer;padding:18px 28px 18px 0;position:relative;font-size:15.5px;font-weight:500;line-height:1.7;word-break:auto-phrase}
+.qa summary::-webkit-details-marker{display:none}
+.qa summary::after{content:"";position:absolute;right:4px;top:27px;width:7px;height:7px;border-right:1.4px solid var(--muted);border-bottom:1.4px solid var(--muted);transform:rotate(45deg)}
+.qa[open] summary::after{transform:rotate(225deg);top:31px}
+.qa .a{padding:0 0 22px;font-size:14.5px;line-height:2}
+.jump{display:block;border:0;background:none;padding:10px 0 0;font-size:13px;color:var(--sage-deep);cursor:pointer;text-align:left;text-decoration:underline;text-underline-offset:4px}
+.row.chap{grid-template-columns:64px minmax(0,1fr) 14px}
+.chaps{margin-top:32px}
+.chaps h3{font-size:14px;font-weight:500;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.chaps p{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;font-size:14px;line-height:1.7;padding:9px 0}
+.chaps time,.chaps b{font-variant-numeric:tabular-nums;font-weight:500;color:var(--sage-deep)}
+.chaps p.here{background:var(--tint);border-radius:6px;padding-inline:10px}
+
 /* buttons in sheet */
 .meta{display:flex;align-items:center;gap:14px;font-size:13px;color:var(--muted);margin-bottom:10px}
 .btn{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:15px 2px;font-size:14.5px;text-decoration:none;color:var(--ink)}
@@ -121,6 +137,7 @@ dialog::backdrop{background:var(--overlay)}
   .hero .wrap{padding-block:calc(52px + env(safe-area-inset-top,0px)) 40px}
   .row{grid-template-columns:48px minmax(0,1fr) 12px;gap:0 12px;padding:20px 0}
   .row .c{display:none}
+  .row.chap{grid-template-columns:48px minmax(0,1fr) 12px}
   .row .t{font-size:15.5px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
@@ -137,7 +154,7 @@ dialog::backdrop{background:var(--overlay)}
       <div class="tabs" id="chips"></div>
       <button type="button" class="search-btn" id="searchBtn" aria-label="探す" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
     </div>
-    <label class="search" id="searchBox" hidden><input id="search" type="search" placeholder="タイトルや内容から探す" aria-label="タイトルや内容から探す"></label>
+    <label class="search" id="searchBox" hidden><input id="search" type="search" placeholder="冒頭、アフレコ、続かない など" aria-label="言葉で探す"></label>
     <div id="list"></div>
   </div></section>
 
@@ -156,6 +173,7 @@ dialog::backdrop{background:var(--overlay)}
   <div class="actions" id="dlgActions"></div>
   <div class="body" id="dlgBody"></div>
   <div class="steps" id="dlgSteps"></div>
+  <div class="chaps" id="dlgChaps"></div>
   <div class="body outro" id="dlgOutro"></div>
   <button type="button" class="save" id="dlgSave"></button>
 </div></dialog>
@@ -189,7 +207,51 @@ posts.push(
 );
 posts.forEach(p=>{const pass=p.body.match(/^パスコード:\s*(.+)$/m);if(pass){const archive=(p.links||[]).find(x=>x.label==="アーカイブを見る");if(archive)archive.passcode=pass[1]}p.body=p.body.replace(/^【[^】]+】\n\n/,"").replace(/^▼.*(?:\n|$)/gm,"").replace(/^📹.*アーカイブ.*(?:\n|$)/gm,"").replace(/^パスコード:.*(?:\n|$)/gm,"").replace(/\n{3,}/g,"\n\n").trim()});
 
-const CATS=["すべて","Instagram","AI活用","わたしの解像度","暮らし","目標・マインド"];
+// 質問と答え・録画の目次（探すで使う）。k は探しやすくするための言葉
+const QA=[
+  {"g": "ストーリーズ", "q": "文章が長くなって、言いたいことが伝わりません", "a": "時系列で話さず、結論を先に言います。大事なところは大きな文字やマーカーで。AIに手伝ってもらうときは、参考にしたい文章を先に分析させてから書かせてみてください。", "k": "長い まとまらない"},
+  {"g": "ストーリーズ", "q": "背景を真っ白や真っ黒に塗る見せ方でも大丈夫？", "a": "全部塗るのは、基本使いません。明るさ調整やエフェクトを使って、余白のある写真に文字をのせます。", "k": "写真 文字入れ"},
+  {"g": "ストーリーズ", "q": "何枚まで出していい？", "a": "枚数は日によって変えて大丈夫。長い日は、最初に興味を持ってもらう工夫と、大きな文字だけ読んでも伝わる工夫をします。", "k": "枚数 長さ"},
+  {"g": "リール・台本", "q": "写真1枚だけの投稿や、当時の写真がないときはどうする？", "a": "カルーセルにします。背景は今の家の写真で大丈夫。話は画像の中で読んでもらいます。新しい人に見てほしい時期は、リールで試してみてください。", "k": "素材がない カルーセル"},
+  {"g": "リール・台本", "q": "トライアルリールが「類似コンテンツ」で通りません", "a": "本編を入れず、冒頭だけの短い版（5〜6秒）を何種類か作って試します。", "k": "エラー 似ている"},
+  {"g": "リール・台本", "q": "伝えたいことを詰め込みすぎてしまいます", "a": "1本の動画で伝えるのは、1つだけ。入りきらない話は、キャプションやストーリーズ、別の投稿に回します。", "k": "長い まとまらない 1動画1メッセージ"},
+  {"g": "リール・台本", "q": "商品をまとめて紹介すると長くなります。何個がいい？", "a": "3個か5個。1つずつしっかり伝えたいなら3個にするか、1商品で1本にします。", "k": "長さ 数 PR"},
+  {"g": "リール・台本", "q": "クリスマスなど季節の投稿は、いつから出す？", "a": "早めに出します。クリスマスなら、ハロウィンが終わった直後くらいから。", "k": "時期 タイミング"},
+  {"g": "リール・台本", "q": "台本づくりが負担で、投稿が止まってしまいます", "a": "台本のない、シンプルなルームツアーなどを出しても大丈夫。過去の素材も使えます。", "k": "続かない しんどい"},
+  {"g": "リール・台本", "q": "最後の呼びかけ（CTA）に、作り込んだ画像はいる？", "a": "作り込まなくて大丈夫。「フォローして待っててね」くらいで十分です。", "k": "締め 終わり方"},
+  {"g": "リール・台本", "q": "台本の「きっかけ・変化」には、何を書けばいい？", "a": "最初に迷っていたことと、決め手が見えた瞬間を書きます。気持ちが少しずつ変わったことも、変化になります。", "k": "構成 書き方"},
+  {"g": "リール・台本", "q": "要素が多いとき、リールは分けたほうがいい？", "a": "まず声に出して読んでみます。50秒〜1分なら、編集で40秒くらいに。1分半を超えるなら、減らします。1日置いて見直すのもおすすめ。", "k": "長さ 秒数"},
+  {"g": "リール・台本", "q": "題材は決まったけれど、「なぜ？」をどう深掘りしたらいい？", "a": "「なぜいいと思った？」を2〜3回くり返します。自分の過去や、「あと◯年」のような数字を入れると具体的になります。", "k": "掘り下げ 書けない", "p": "2026-12-26-short-video-script", "t": "1:04:11", "r": "録画1本目"},
+  {"g": "リール・台本", "q": "自分の経験を話したいのに、着地が決まりません", "a": "そう思い込んでいた理由と、変わったきっかけまで掘ります。人に言われたひとことを、普段の話し言葉のまま入れるのもおすすめ。", "k": "終わり方 締め オチ"},
+  {"g": "撮影・編集", "q": "撮影の画角やアングルが思いつきません", "a": "撮り方の解説動画や、普段見ている投稿を参考にします。その中から、自分の家でできるものを探してみてください。", "k": "構図 カメラ"},
+  {"g": "撮影・編集", "q": "CapCutのキーフレームは、どう使う？", "a": "最初を100％、最後を105〜106％にすると、ゆっくり寄る映像になります。目立たないくらいがちょうどいいです。", "k": "ズーム 動き"},
+  {"g": "撮影・編集", "q": "CapCutなどの有料プランは使ったほうがいい？", "a": "なくても作れます。無料の方法を探す時間が長くなるなら、課金したほうが早いこともあります。", "k": "課金 アプリ"},
+  {"g": "撮影・編集", "q": "夜に撮るとき、光はどう調整する？", "a": "暗すぎると画面がざらつくので、ある程度の明るさは必要です。どんな雰囲気にしたいかを先に決めます。", "k": "暗い ノイズ 照明"},
+  {"g": "撮影・編集", "q": "顔出しは必要？", "a": "必須ではないです。手元や後ろ姿でも伝わります。外で撮るときは、場所がわかる背景に気をつけてください。", "k": "顔 後ろ姿"},
+  {"g": "撮影・編集", "q": "リールの中に、プロフィールや別のリールを埋め込むには？", "a": "Editsの「リンク」機能を使います。CapCutで作った動画を取り込んで投稿できます。", "k": "リンク"},
+  {"g": "撮影・編集", "q": "自分らしい撮影シーンは、どう考える？", "a": "いろいろなリールを見て、「好き」と「合わない」を分けてみます。自分らしくない演技は、無理に入れなくて大丈夫。", "k": "カット 世界観"},
+  {"g": "撮影・編集", "q": "アフレコの音を安定させるには？", "a": "iPhoneのボイスメモで十分。電話のように持って、静かな場所で、いつもより少し明るい声で話します。", "k": "声 録音 マイク"},
+  {"g": "アカウント設計", "q": "いろいろな発信者を見すぎて、迷走してしまいます", "a": "何を・誰に・どうなってほしいか、自分の軸を先に決めます。丸ごと真似せず、画角や構成など、参考になる部分だけ取り入れてみてください。", "k": "ブレる 真似 コンセプト"},
+  {"g": "アカウント設計", "q": "家の間取り図は公開してもいい？", "a": "防犯のため慎重に。投稿には載せず、希望する人にDMで送る方法もあります。", "k": "個人情報 安全"},
+  {"g": "アカウント設計", "q": "暮らしと仕事の発信、アカウントは分けたほうがいい？", "a": "混ぜても大丈夫。やりながら、心地いい割合を見つけていきます。話の内容と映像が合っていなくても問題ないです。", "k": "バランス 2つ"},
+  {"g": "アカウント設計", "q": "アカウントの名前を変えるか迷っています", "a": "自分がどう覚えてほしいかで決めます。フォロワーが増えてから大きく変えると気づかれにくいので、変えるなら早めに。", "k": "ユーザーネーム"},
+  {"g": "交流", "q": "「作り方を教えて」とコメントが来たら、どう返す？", "a": "手順を縦長の画像1枚にまとめて、DMで送れるようにしておきます。反応があった投稿は、続きのリールにも使えます。", "k": "返信 DM"},
+  {"g": "交流", "q": "コメントやDMを投稿に引用するとき、許可は取る？", "a": "毎回ではないですが、相手がわからないように隠します。内容によっては、先に許可をもらいます。", "k": "スクショ 個人情報"},
+  {"g": "交流", "q": "フォロワーさんと、もっと深いやりとりをするには？", "a": "自分の考えや価値観を、先に出します。自分が話さないと、相手も話しにくいので。", "k": "コメント DM 仲良く"},
+  {"g": "交流", "q": "質問を出して、誰からも返ってこなかったら怖いです", "a": "返ってこなくても、見ている人にはわかりません。ざっくり聞かず、場面をしぼって例を出すと答えてもらいやすくなります。", "k": "質問箱 アンケート", "p": "2026-12-26-short-video-script", "t": "19:05", "r": "録画2本目"},
+  {"g": "続け方・時間", "q": "スケジュールを立てても、いつもずれ込みます", "a": "台本・撮影・編集に実際にかかった時間を、1週間記録します。次の計画は、その実績から少しだけ短く。", "k": "予定 時間がない"},
+  {"g": "続け方・時間", "q": "ネタはあるのに、投稿としてまとめられません", "a": "ネタのリストを作って、投稿日を先に決めます。そこから、台本・撮影・編集の日を逆算します。", "k": "計画 予定"},
+  {"g": "続け方・時間", "q": "やると決めても、なかなか取りかかれません", "a": "「パソコンを開く」「ネタを1つ書く」くらいまで、小さく分けて始めます。", "k": "やる気 始められない"},
+  {"g": "AI", "q": "ChatGPTの台本がいまいちです。いい頼み方はある？", "a": "頼み方を工夫するより、自分の過去の台本や文章を読ませます。直した完成版も渡して、違いを覚えてもらいます。思っていることは、声で話すのがおすすめ。", "k": "プロンプト AI 文章"},
+  {"g": "仕事", "q": "どうやって仕事を増やしてきた？", "a": "やりたいこと、できそうなことに手を挙げてきました。会社員のうちに挑戦して身についたことが、今の仕事に生きています。", "k": "副業 フリーランス"},
+  {"g": "仕事", "q": "好きな投稿の理由を考えても、ふわっとした表現しかできません", "a": "AIに分析してもらっても大丈夫。そのあと「何を・どこで・なぜ」感じたかを、自分の言葉にします。", "k": "言語化 AI"}
+];
+const CHAPTERS={
+  "2026-12-26-short-video-script":{"r": "録画1本目", "c": [["1:10", "台本づくりを12のステップに分ける"], ["7:17", "伝わらない台本になってしまう理由"], ["15:11", "ステップ1〜4：材料を集める"], ["16:45", "「なぜ？」を掘る"], ["24:05", "見せ方を1つに決める"], ["25:26", "冒頭の一文のつくり方"], ["26:55", "冒頭に迷ったらトライアルリールで試す"], ["30:42", "話す順番を組み立てる"], ["37:37", "動画の長さの目安"], ["37:52", "最後の呼びかけ（CTA）"], ["40:07", "声に出して読んで仕上げる"], ["47:12", "よく見てもらえたリールの共通点"]]},
+  "2026-10-31-strength-values":{"r": "", "c": [["4:16", "自然にできることから強みを見つける"], ["12:04", "感覚を言葉にする4つの段階"], ["27:32", "発信テーマの決め方"], ["37:31", "新しい人に届く投稿と、仲が深まる投稿"], ["40:20", "ペルソナを決める目的"], ["45:50", "自分の立ち位置で考える"], ["47:09", "プロフィールのつくり方"], ["52:12", "プロフィールの3秒チェック"]]}
+};
+const QA_CAT="質問と答え";
+const CATS=["すべて",QA_CAT,"Instagram","AI活用","わたしの解像度","暮らし","目標・マインド"];
 const SAVED_KEY="yt-archive-saved-v1";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -210,10 +272,21 @@ function renderChips(){
   $("chips").innerHTML=CATS.map(c=>`<button type="button" class="tab" data-cat="${esc(c)}" aria-pressed="${!savedOnly&&cat===c}">${esc(c)}</button>`).join("")+
   (saved.size||savedOnly?`<button type="button" class="tab" id="savedChip" aria-pressed="${savedOnly}">保存したもの</button>`:"");
 }
+// 全角・半角と、カタカナ・ひらがなの違いをそろえてから探す。空白で区切ると、全部の言葉が入っているものだけ
+const norm=t=>String(t).normalize("NFKC").toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+const words=()=>norm(query).split(/\s+/).filter(Boolean);
+const hit=t=>{const n=norm(t);return words().every(w=>n.includes(w))};
 function visible(){
-  const q=query.trim().toLowerCase();
-  return sorted.filter(p=>(savedOnly?saved.has(p.id):(cat==="すべて"||p.category===cat))&&(!q||`${p.title} ${p.summary} ${p.body} ${p.outro||""} ${(p.steps||[]).map(s=>s.title+" "+s.prompt).join(" ")} ${p.category}`.toLowerCase().includes(q)));
+  if(!savedOnly&&cat===QA_CAT)return[];
+  return sorted.filter(p=>(savedOnly?saved.has(p.id):(cat==="すべて"||p.category===cat))&&hit(`${p.title} ${p.summary} ${p.body} ${p.outro||""} ${(p.steps||[]).map(s=>s.title+" "+s.prompt).join(" ")} ${p.category}`));
 }
+const wide=()=>!savedOnly&&(cat==="すべて"||cat===QA_CAT);
+function visibleQA(){return wide()&&(cat===QA_CAT||words().length)?QA.filter(x=>hit(`${x.g} ${x.q} ${x.a} ${x.k}`)):[]}
+function visibleChaps(){
+  if(savedOnly||cat===QA_CAT||!words().length)return[];
+  return Object.entries(CHAPTERS).flatMap(([id,v])=>{const p=posts.find(x=>x.id===id);return p&&(cat==="すべて"||p.category===cat)?v.c.filter(c=>hit(c[1])).map(c=>({id,t:c[0],l:c[1],r:v.r,p})):[]});
+}
+const qaHtml=x=>`<details class="qa"><summary>${esc(x.q)}</summary><div class="a">${esc(x.a)}${x.p?`<button type="button" class="jump" data-id="${x.p}" data-t="${x.t}" data-r="${esc(x.r)}">${esc(x.r)}の ${x.t} ごろで話しています</button>`:""}</div></details>`;
 function linkBtns(p){
   return (p.links||[]).map(x=>{
     const main=x.label==="アーカイブを見る"||x.primary;
@@ -223,11 +296,14 @@ function linkBtns(p){
 }
 function render(){
   const left=$("chips").scrollLeft;renderChips();$("chips").scrollLeft=left;
-  const list=visible();
-  $("list").innerHTML=list.length?list.map(p=>`<button type="button" class="row open" data-id="${p.id}"><time class="date" datetime="${p.date}">${fmtDate(p.date)}</time><span class="t">${esc(p.title)}${p.id===newestId?'<span class="new" role="img" aria-label="新着"></span>':""}</span><span class="c">${esc(p.category)}</span>${icon.go}</button>`).join(""):`<div class="empty">${savedOnly?"まだ保存したものはありません。":"見つかりませんでした。"}</div>`;
+  const list=visible(),qa=visibleQA(),ch=visibleChaps(),q=words().length>0;
+  const rows=list.map(p=>`<button type="button" class="row open" data-id="${p.id}"><time class="date" datetime="${p.date}">${fmtDate(p.date)}</time><span class="t">${esc(p.title)}${p.id===newestId?'<span class="new" role="img" aria-label="新着"></span>':""}</span><span class="c">${esc(p.category)}</span>${icon.go}</button>`).join("");
+  const chaps=ch.length?`<h2 class="group">録画の中で話しているところ</h2>`+ch.map(c=>`<button type="button" class="row chap jump-row" data-id="${c.id}" data-t="${c.t}" data-r="${esc(c.r)}"><span class="date">${c.t}</span><span class="t">${esc(c.l)}</span>${icon.go}</button>`).join(""):"";
+  const qas=!qa.length?"":q?`<h2 class="group">質問と答え</h2>`+qa.map(qaHtml).join(""):[...new Set(qa.map(x=>x.g))].map(g=>`<h2 class="group">${esc(g)}</h2>`+qa.filter(x=>x.g===g).map(qaHtml).join("")).join("");
+  $("list").innerHTML=rows+chaps+qas||`<div class="empty">${savedOnly&&!q?"まだ保存したものはありません。":"見つかりませんでした。短い言葉にすると見つかりやすいです。"}</div>`;
 }
 function renderSave(id){const on=saved.has(id),b=$("dlgSave");b.dataset.id=id;b.setAttribute("aria-pressed",on);b.textContent=on?"保存しました":"あとで見るために保存"}
-function openPost(id){
+function openPost(id,at,rec){
   const p=posts.find(x=>x.id===id);if(!p)return;
   $("dlgMeta").innerHTML=`<time class="date" datetime="${p.date}">${fmtDate(p.date)}</time><span>${esc(p.category)}</span>`;
   $("dlgTitle").textContent=p.title;
@@ -236,10 +312,15 @@ function openPost(id){
   $("dlgSteps").innerHTML=st.map((s,i)=>`<section class="step"><h3>${esc(s.title)}</h3>${s.lead?`<p class="lead">${esc(s.lead)}</p>`:""}<div class="prompt"><div class="prompt-head"><span>PROMPT</span><button type="button" class="copy-prompt" data-step="${i}">コピー</button></div><p id="prompt-${i}">${esc(s.prompt)}</p></div></section>`).join("");
   $("dlgSteps").hidden=!st.length;$("dlgSteps").dataset.id=p.id;
   $("dlgOutro").textContent=p.outro||"";$("dlgOutro").hidden=!p.outro;
+  const cs=CHAPTERS[p.id];
+  const here=at&&!(cs&&cs.r===rec&&cs.c.some(c=>c[0]===at));
+  $("dlgChaps").hidden=!cs;
+  $("dlgChaps").innerHTML=cs?(here?`<p class="here"><b>${at}</b><span>${esc(rec)}のこのあたりで話しています</span></p>`:"")+`<h3>録画の目次${cs.r?`（${esc(cs.r)}）`:""}</h3>`+cs.c.map(c=>`<p${!here&&c[0]===at?' class="here"':""}><b>${c[0]}</b><span>${esc(c[1])}</span></p>`).join(""):"";
   renderSave(p.id);const acts=linkBtns(p);
   $("dlgActions").innerHTML=acts;$("dlgActions").hidden=!acts;
   const d=$("dlg");if(d.showModal)d.showModal();else d.setAttribute("open","");
   d.querySelector(".sheet").scrollTop=0;
+  if(at)toast(`録画を開いたら ${at} まで進めてね`);
 }
 function closePost(){const d=$("dlg");if(d.close)d.close();else d.removeAttribute("open")}
 let tt;function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("show"),1800)}
@@ -253,6 +334,7 @@ document.addEventListener("click",e=>{
   const c=t.closest("[data-cat]");if(c){cat=c.dataset.cat;savedOnly=false;render();return}
   if(t.closest("#savedChip")){savedOnly=!savedOnly;render();return}
   const s=t.closest(".save");if(s){const id=s.dataset.id;saved.has(id)?saved.delete(id):saved.add(id);storeSaved();renderSave(id);render();toast(saved.has(id)?"保存しました（このブラウザに残ります）":"保存を解除しました");return}
+  const jp=t.closest(".jump,.jump-row");if(jp){openPost(jp.dataset.id,jp.dataset.t,jp.dataset.r);return}
   const o=t.closest(".open");if(o){openPost(o.dataset.id);return}
   const cp=t.closest(".copy");if(cp){copy(cp.dataset.code,cp.previousElementSibling,"パスコードをコピーしました");return}
   const pr=t.closest(".copy-prompt");if(pr){const p=posts.find(x=>x.id===$("dlgSteps").dataset.id),i=+pr.dataset.step;copy(p.steps[i].prompt,$("prompt-"+i),`STEP${i+1}のプロンプトをコピーしました`);return}
